@@ -1,4 +1,4 @@
-# Results (auto-generated 2026-11-11, from results/experiments.csv)
+# Results (auto-generated 2026-12-06, from results/experiments.csv)
 
 All values in %, on the TEST set. Macro F1 is the headline metric. Never compare an intra-patient number with an inter-patient one, or numbers from different pipeline versions (see src/ecgxai/experiment.py PIPELINE_VERSION).
 

@@ -17,9 +17,9 @@ from docx.shared import Inches, Pt
 from docx.text.paragraph import Paragraph
 
 SRC, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
-ROOT = SRC.parent.parent  # FYP/
-V1F = ROOT / "notebooks" / "V1" / "all_my_outputs" / "figures"
-V2F = ROOT / "notebooks" / "V2" / "ECG_Arrhythmia_Complete_Results" / "figures"
+ROOT = SRC.parents[4]  # FYP/ (input docx lives in docs_and_agents/reports/drafts/report_and_ppt_filled/)
+V1F = ROOT / "code" / "notebooks" / "V1" / "all_my_outputs" / "figures"
+V2F = ROOT / "code" / "notebooks" / "V2" / "ECG_Arrhythmia_Complete_Results" / "figures"
 FIG = SRC.parent / "figures"
 assert SRC.resolve() != OUT.resolve()
 shutil.copyfile(SRC, OUT)

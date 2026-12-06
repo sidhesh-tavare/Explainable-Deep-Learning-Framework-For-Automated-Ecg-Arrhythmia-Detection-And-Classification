@@ -1,7 +1,7 @@
 # Experiment log
 
 One entry per non-smoke run or batch, newest at the bottom. Each entry covers what changed, the result (with run_id), what we think it means, and what to do next.
-Numbers come from `results/experiments.csv`; never type them from memory.
+Numbers come from `code/results/experiments.csv`; never type them from memory.
 
 Template:
 ```
@@ -16,7 +16,7 @@ Template:
 ---
 
 ## 2026-11-11: Repository and pipeline set up
-- Created `src/ecgxai`, configs for 6 Milestone-1 runs, tests, Kaggle driver. V2 model and training code ported unchanged in behaviour (baseline CNN reproduces the report's 44,741 parameters for 5 classes; sqrt weights reproduce report Table 7).
+- Created `code/src/ecgxai`, configs for 6 Milestone-1 runs, tests, Kaggle driver. V2 model and training code ported unchanged in behaviour (baseline CNN reproduces the report's 44,741 parameters for 5 classes; sqrt weights reproduce report Table 7).
 - No full training runs yet.
 
 ## 2026-11-11: First inter-patient runs (DS1 → DS2), seed 42, local CPU
@@ -38,7 +38,7 @@ Template:
 - Next: fix validation, make the RR path count (or combine with the RR-only model), then re-run. See the options in CLAUDE.md §2 once decided.
 
 ## 2026-11-11: v1, RR branch + extended RR + beat-level DS1 validation + RR-only baseline + ablations
-- Runs: `results/milestone1_v1_run.log` (8 runs, seed 42) | v0 intra-patient runs: 20261111-092900 (cnn), 093858 (cnnlstm_rr), 095430 (resnet)
+- Runs: `code/results/milestone1_v1_run.log` (8 runs, seed 42) | v0 intra-patient runs: 20261111-092900 (cnn), 093858 (cnnlstm_rr), 095430 (resnet)
 - Changed vs v0 (two things at once, by decision): (1) val = stratified 20% of DS1 beats; (2) RR → Dense(16) branch, plus pre/local and post/pre ratio features.
 
 | v1, inter-patient | Macro F1 | Acc | F1 S | F1 V | Rec S |

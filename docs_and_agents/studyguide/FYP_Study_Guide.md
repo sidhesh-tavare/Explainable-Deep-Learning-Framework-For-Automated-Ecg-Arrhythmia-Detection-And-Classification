@@ -14,6 +14,7 @@
 | Stage 4: Synthesis | **Drafted**, including the contradiction check against `literature_review.md` (§4.5) |
 | Stage 5: Next steps | **Drafted.** The week plan assumes Week 1 = 2026-10-05 and about 14 weeks to the final evaluation |
 | Stage 6: Building the pipeline | **6.1–6.3 added** (2026-11-11): Objective 1 preprocessing on raw MIT-BIH, real class counts, RR features with our own numbers, DS1 validation records, sqrt class weights. 6.4 (Objective 2 results) to be added once the runs finish. Code in `src/ecgxai/`, see `CLAUDE.md` |
+| Folder reorganisation | **Done** (2026-12-06). Paths in this guide are the old top-level ones: `papers/` is now `docs_and_agents/literature/papers/`, and `src/`, `scripts/`, `results/`, `data/`, `tests/`, `notebooks/` are now under `code/`. See CLAUDE.md §4. Earlier stages are unchanged (append-only). |
 
 **Decisions I took while you were away (all reversible)**
 1. **ECGformer included.** I added it as **row 37** of `papers/literature_review.csv`, using only facts from its PDF. The original CSV is backed up at `papers/literature_review.csv.bak`.

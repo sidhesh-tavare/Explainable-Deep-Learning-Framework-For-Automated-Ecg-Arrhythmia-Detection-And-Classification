@@ -12,6 +12,6 @@
 | 6 | 9–15 Nov | **Upgrade B:** NSTDB noise, F1 vs SNR, heatmap stability | 2 plots |
 | 7 | 16–22 Nov | **Upgrade C:** Streamlit demo | Working demo |
 | 8 | 23–29 Nov | Buffer: fix, tidy code, freeze results | Final figures |
-| 9–11 | 30 Nov–20 Dec | Write the report (template in `templates/`) | Full draft |
+| 9–11 | 30 Nov–20 Dec | Write the report (template in `docs_and_agents/reports/templates/`) | Full draft |
 | 12 | 21–27 Dec | Supervisor feedback, revise; slides | Final report + slides |
 | 13–14 | 28 Dec–10 Jan | Viva practice (Study Guide §5.4), spare time | Submission |

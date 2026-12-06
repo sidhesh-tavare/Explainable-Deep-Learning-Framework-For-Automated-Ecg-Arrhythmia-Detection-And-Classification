@@ -4,22 +4,22 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ipynb_checkpoints/
-notebooks/.virtual_documents/
+.virtual_documents/
 
-# Data (re-creatable with scripts/prepare_data.py)
-data/
-dist/
+# Tool caches
+.mypy_cache/
+
+# Data (re-creatable with code/scripts/prepare_data.py)
+code/data/
+code/dist/
 
 # Large model files (metrics, figures and predictions ARE kept)
-results/runs/*/model.keras
-results/smoke/
-results/smoke_experiments.csv
+code/results/runs/*/model.keras
+code/results/smoke/
+code/results/smoke_experiments.csv
 *.h5
 *.keras
 results.zip
 
 # Office lock files
 ~$*
-
-# Tool caches
-.mypy_cache/

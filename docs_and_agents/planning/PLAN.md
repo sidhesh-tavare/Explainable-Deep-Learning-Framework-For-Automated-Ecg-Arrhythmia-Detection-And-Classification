@@ -1,6 +1,6 @@
 # Project plan (living document)
 
-> Approved 2026-11-11. Update the status column as work completes. Detailed contracts are in `docs/PIPELINE.md`, rules in `CLAUDE.md`.
+> Approved 2026-11-11. Update the status column as work completes. Detailed contracts are in `docs_and_agents/planning/PIPELINE.md`, rules in `CLAUDE.md`.
 
 ## Why this plan
 The mid-sem (6 Oct 2026) showed a working training, evaluation and Grad-CAM pipeline, but only on the **pre-segmented Kaggle MIT-BIH** data (intra-patient, 5 classes). The report's next-phase plan starts with:
@@ -24,9 +24,9 @@ These are Scope v4 Objectives 1 and 2, the foundation that every later objective
 ## Milestones
 | # | Milestone | Content | Status |
 |---|---|---|---|
-| 0 | Setup | `CLAUDE.md`, skills, `src/ecgxai`, configs, tests, Kaggle driver, docs | done 2026-11-11 |
+| 0 | Setup | `CLAUDE.md`, skills, `code/src/ecgxai`, configs, tests, Kaggle driver, docs | done 2026-11-11 |
 | 1a | Obj 1: preprocessing | `mitdb_beats.npz`: 100,630 beats, DS1 N/S/V/F = 45,824 / 943 / 3,788 / 414, DS2 = 44,218 / 1,836 / 3,219 / 388 | done 2026-11-11 |
-| 1b | Obj 2: models and splits | 6 runs: {cnn, cnn_lstm+RR, resnet} × {random, ds} → `results/RESULTS.md` | running |
+| 1b | Obj 2: models and splits | 6 runs: {cnn, cnn_lstm+RR, resnet} × {random, ds} → `code/results/RESULTS.md` | running |
 | 1c | Write-up | Study-guide sections for Obj 1 and 2, `experiment_log.md` interpretation, checklist ticked | to do |
 | 2 | Obj 3: XAI | Grad-CAM + Gradient SHAP (TF), region share P/QRS/T, deletion test vs random | next |
 | 3 | Obj 4: robustness | NSTDB `ma` noise at SNR 18/6/0 dB, F1 vs SNR, heatmap stability (Pearson r) | |
@@ -51,7 +51,7 @@ Optional: 3 seeds (42/43/44) for the inter-patient runs, reported as mean ± sd.
 
 If the pattern doesn't appear, investigate (leakage, label mapping, validation choice) before reporting.
 
-## Week plan (re-timed from `next to do/02_week_plan.md`)
+## Week plan (re-timed from `docs_and_agents/planning/next_to_do/02_week_plan.md`)
 | Week | Dates | Work |
 |---|---|---|
 | 1 | 10–16 Nov | Milestone 0 + 1 (setup, preprocessing, 6 runs, write-up) |
