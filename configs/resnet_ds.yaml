@@ -1,0 +1,5 @@
+# Residual CNN (V2 E5), inter-patient DS1 -> DS2.
+arch: resnet
+use_rr: false
+split: ds
+notes: "residual CNN (V2 E5), inter-patient"

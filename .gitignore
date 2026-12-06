@@ -1,0 +1,25 @@
+# Python / env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+notebooks/.virtual_documents/
+
+# Data (re-creatable with scripts/prepare_data.py)
+data/
+dist/
+
+# Large model files (metrics, figures and predictions ARE kept)
+results/runs/*/model.keras
+results/smoke/
+results/smoke_experiments.csv
+*.h5
+*.keras
+results.zip
+
+# Office lock files
+~$*
+
+# Tool caches
+.mypy_cache/

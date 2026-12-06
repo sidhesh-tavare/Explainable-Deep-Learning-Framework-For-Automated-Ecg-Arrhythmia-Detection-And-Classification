@@ -1,0 +1,5 @@
+# RR-only baseline, intra-patient random split.
+arch: rr_logreg
+split: random
+class_weights: balanced
+notes: "RR-only logistic regression baseline, intra-patient"

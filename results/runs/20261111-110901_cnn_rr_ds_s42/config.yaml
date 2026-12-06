@@ -1,0 +1,22 @@
+name: cnn_rr_ds
+arch: cnn
+use_rr: true
+rr_set: extended
+rr_units: 16
+split: ds
+val_mode: beats
+val_records: null
+seed: 42
+lr: 0.0005
+clipnorm: 1.0
+bn_momentum: 0.9
+class_weights: sqrt
+augment: false
+batch_size: 128
+epochs: 30
+patience: 8
+lr_patience: 3
+min_lr: 1.0e-05
+tune_scales: false
+deterministic: false
+notes: 'ablation: CNN + RR, inter-patient'

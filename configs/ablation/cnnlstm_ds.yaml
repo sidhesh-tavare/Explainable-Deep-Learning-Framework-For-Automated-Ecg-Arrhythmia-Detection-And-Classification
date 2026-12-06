@@ -1,0 +1,5 @@
+# Optional ablation: CNN-LSTM WITHOUT RR features (answers "is it the LSTM or the RR?").
+arch: cnn_lstm
+use_rr: false
+split: ds
+notes: "ablation: CNN-LSTM, no RR, inter-patient"

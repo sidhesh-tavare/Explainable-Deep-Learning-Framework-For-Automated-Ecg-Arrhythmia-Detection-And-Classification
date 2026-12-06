@@ -1,0 +1,5 @@
+# Proposed CNN-LSTM + RR features, inter-patient DS1 -> DS2 (main result of Objective 2).
+arch: cnn_lstm
+use_rr: true
+split: ds
+notes: "proposed CNN-LSTM+RR, inter-patient"

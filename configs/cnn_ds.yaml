@@ -1,0 +1,5 @@
+# Baseline 1D CNN, inter-patient DS1 -> DS2.
+arch: cnn
+use_rr: false
+split: ds
+notes: "baseline CNN, inter-patient"

@@ -1,0 +1,5 @@
+# Residual CNN (V2 E5, best preliminary model), intra-patient random split.
+arch: resnet
+use_rr: false
+split: random
+notes: "residual CNN (V2 E5), intra-patient"

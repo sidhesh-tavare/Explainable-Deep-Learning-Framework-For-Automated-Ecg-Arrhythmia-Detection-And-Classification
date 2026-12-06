@@ -1,13 +1,15 @@
 # Checklist (Scope v4)
 
+> Updated 2026-11-11: framework is **TensorFlow/Keras** (not torch/captum), as in the mid-sem report. Code in `src/ecgxai/`, see `CLAUDE.md`.
+
 ## Week 1: data
-- [ ] Install: `numpy scipy wfdb torch scikit-learn matplotlib captum streamlit`
-- [ ] Download MIT-BIH (`wfdb.dl_database('mitdb', 'data/mitdb')`)
-- [ ] Map labels to N, S, V, F; skip paced records 102, 104, 107, 217
-- [ ] Filter 0.5–40 Hz, cut 252-sample beats around each annotated R peak, z-score
-- [ ] RR features: previous RR, next RR (+ local average RR)
-- [ ] Save beats, RR features, labels, record IDs to one `.npz`
-- [ ] Class-count table
+- [x] Install: `.venv` from `requirements.txt` (TF 2.20, wfdb, scikit-learn, ...). Streamlit later
+- [x] Download MIT-BIH (`scripts/prepare_data.py` → `data/raw/mitdb`)
+- [x] Map labels to N, S, V, F; skip paced records 102, 104, 107, 217
+- [x] Filter 0.5–40 Hz, cut 252-sample beats around each annotated R peak, z-score
+- [x] RR features: previous RR, next RR (+ local average RR)
+- [x] Save beats, RR features, labels, record IDs to one `.npz` (`data/processed/mitdb_beats.npz`, 100,630 beats)
+- [x] Class-count table (`data/processed/class_counts.csv`)
 
 ## Week 2–3: models
 - [ ] Random 80/20 stratified split

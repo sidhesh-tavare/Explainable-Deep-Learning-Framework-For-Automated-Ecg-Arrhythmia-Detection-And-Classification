@@ -1,0 +1,178 @@
+{
+  "run_id": "20261111-111459_cnnlstm_rr_random_s42",
+  "protocol": "intra-patient",
+  "config": {
+    "name": "cnnlstm_rr_random",
+    "arch": "cnn_lstm",
+    "use_rr": true,
+    "rr_set": "extended",
+    "rr_units": 16,
+    "split": "random",
+    "val_mode": "beats",
+    "val_records": null,
+    "seed": 42,
+    "lr": 0.0005,
+    "clipnorm": 1.0,
+    "bn_momentum": 0.9,
+    "class_weights": "sqrt",
+    "augment": false,
+    "batch_size": 128,
+    "epochs": 30,
+    "patience": 8,
+    "lr_patience": 3,
+    "min_lr": 1e-05,
+    "tune_scales": false,
+    "deterministic": false,
+    "notes": "proposed CNN-LSTM+RR, intra-patient"
+  },
+  "smoke": false,
+  "params": 91108,
+  "best_epoch": 30,
+  "epochs_run": 30,
+  "seconds": 887.5,
+  "class_weights": [
+    0.5285791737043752,
+    3.009242418368523,
+    1.8949172589789902,
+    5.596821985949924
+  ],
+  "split_counts": {
+    "train": [
+      57627,
+      1778,
+      4484,
+      514
+    ],
+    "val": [
+      14407,
+      445,
+      1121,
+      128
+    ],
+    "test": [
+      18008,
+      556,
+      1402,
+      160
+    ]
+  },
+  "val_records": [],
+  "val": {
+    "acc": 0.9926712626544935,
+    "macro_f1": 0.9406213955966904,
+    "weighted_f1": 0.9926022209583585,
+    "macro_precision": 0.9567459840946791,
+    "macro_recall": 0.9269700392429878,
+    "per_class": {
+      "N": {
+        "precision": 0.9964625095373517,
+        "recall": 0.9971541611716527,
+        "f1": 0.9968082153760754,
+        "support": 14407
+      },
+      "S": {
+        "precision": 0.9263392857142857,
+        "recall": 0.9325842696629213,
+        "f1": 0.9294512877939529,
+        "support": 445
+      },
+      "V": {
+        "precision": 0.9769094138543517,
+        "recall": 0.9812667261373773,
+        "f1": 0.9790832220738763,
+        "support": 1121
+      },
+      "F": {
+        "precision": 0.9272727272727272,
+        "recall": 0.796875,
+        "f1": 0.8571428571428571,
+        "support": 128
+      }
+    },
+    "confusion_matrix": [
+      [
+        14366,
+        22,
+        14,
+        5
+      ],
+      [
+        28,
+        415,
+        2,
+        0
+      ],
+      [
+        8,
+        10,
+        1100,
+        3
+      ],
+      [
+        15,
+        1,
+        10,
+        102
+      ]
+    ]
+  },
+  "test": {
+    "acc": 0.991751962635397,
+    "macro_f1": 0.9302309060414526,
+    "weighted_f1": 0.9917530591129349,
+    "macro_precision": 0.9303107127479571,
+    "macro_recall": 0.9303477487144116,
+    "per_class": {
+      "N": {
+        "precision": 0.9966105462021448,
+        "recall": 0.9960017769880053,
+        "f1": 0.9963060686015831,
+        "support": 18008
+      },
+      "S": {
+        "precision": 0.9230769230769231,
+        "recall": 0.9496402877697842,
+        "f1": 0.9361702127659575,
+        "support": 556
+      },
+      "V": {
+        "precision": 0.9757489300998573,
+        "recall": 0.9757489300998573,
+        "f1": 0.9757489300998573,
+        "support": 1402
+      },
+      "F": {
+        "precision": 0.8258064516129032,
+        "recall": 0.8,
+        "f1": 0.8126984126984127,
+        "support": 160
+      }
+    },
+    "confusion_matrix": [
+      [
+        17936,
+        35,
+        21,
+        16
+      ],
+      [
+        23,
+        528,
+        5,
+        0
+      ],
+      [
+        15,
+        8,
+        1368,
+        11
+      ],
+      [
+        23,
+        1,
+        8,
+        128
+      ]
+    ]
+  }
+}

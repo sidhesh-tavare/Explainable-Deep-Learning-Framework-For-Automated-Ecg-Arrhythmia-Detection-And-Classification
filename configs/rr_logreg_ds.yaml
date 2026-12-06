@@ -1,0 +1,6 @@
+# RR-only baseline: logistic regression on the 5 extended RR features (no waveform), inter-patient.
+# Diagnostic run on 2026-11-11 gave S recall 58% on DS2, far above the first deep models.
+arch: rr_logreg
+split: ds
+class_weights: balanced
+notes: "RR-only logistic regression baseline, inter-patient"

@@ -13,6 +13,7 @@
 | Stage 3: Batch reviews | **8 of 8 batches drafted** (37 papers) |
 | Stage 4: Synthesis | **Drafted**, including the contradiction check against `literature_review.md` (§4.5) |
 | Stage 5: Next steps | **Drafted.** The week plan assumes Week 1 = 2026-10-05 and about 14 weeks to the final evaluation |
+| Stage 6: Building the pipeline | **6.1–6.3 added** (2026-11-11): Objective 1 preprocessing on raw MIT-BIH, real class counts, RR features with our own numbers, DS1 validation records, sqrt class weights. 6.4 (Objective 2 results) to be added once the runs finish. Code in `src/ecgxai/`, see `CLAUDE.md` |
 
 **Decisions I took while you were away (all reversible)**
 1. **ECGformer included.** I added it as **row 37** of `papers/literature_review.csv`, using only facts from its PDF. The original CSV is backed up at `papers/literature_review.csv.bak`.
@@ -2302,3 +2303,98 @@ def beats(record_path):
     - Try counterfactual explanations for rhythm-level features ([29]).
     - Try patient-invariant training ([13]).
     - Compress the model for a wearable.
+
+---
+
+# STAGE 6: Building the pipeline (Milestone 1 = Objectives 1 + 2)
+
+> Added 2026-11-11. Unlike the mid-sem notebooks, which used the Kaggle pre-segmented beats, everything here starts from the **raw PhysioNet MIT-BIH records** and our own code in `src/ecgxai/`. Every number below comes from our own data (`data/processed/class_counts.csv`) or code, unless a paper is cited.
+
+## 6.1 From a raw record to a labelled beat (Objective 1)
+
+**What we did.** For each of the 44 non-paced records we read lead MLII, filtered it, cut a 252-sample window around every annotated beat, normalised it, added three RR-interval features and gave it an AAMI label. Code: `src/ecgxai/data/preprocess.py:process_record`.
+
+| Step | What | Why, in one line |
+|---|---|---|
+| 1 | Read lead **MLII** at 360 Hz | Present in almost every record, and the QRS is clearest there |
+| 2 | **Band-pass 0.5–40 Hz**, Butterworth order 2, `filtfilt` | Below 0.5 Hz is breathing/baseline wander, above 40 Hz is muscle noise and mains hum. `filtfilt` runs the filter forward and backward, so the phase shift cancels and the R peak does not move |
+| 3 | Take the **cardiologists' R-peak annotations** | Errors then come from the classifier, not from a detector (Pan-Tompkins is future work) |
+| 4 | Cut **90 samples before + 162 after** the R peak = 252 samples | 90/360 = 0.25 s before and 162/360 = 0.45 s after. This covers the P wave (−250 to −80 ms), QRS (−50 to +50 ms) and T wave (+100 to +400 ms) we will score in Objective 3 |
+| 5 | **z-score** each beat: (x − mean) / std | Different patients and electrodes give different amplitudes; the model should see shape, not size |
+| 6 | **RR features** (6.2) | S beats are mainly "early", which a single beat window cannot show |
+| 7 | **AAMI label**: N = {N, L, R, e, j}, S = {A, a, J, S}, V = {V, E}, F = {F} | The standard grouping. Q is dropped because it is tiny once paced records go |
+| 8 | Drop the first/last beat of a record and windows that cross the record edge | No RR neighbour / not enough signal |
+
+**Our result:** 100,630 beats.
+
+| Set | N | S | V | F | Total |
+|---|---|---|---|---|---|
+| DS1 (train side) | 45,824 | 943 | 3,788 | 414 | 50,969 |
+| DS2 (test side) | 44,218 | 1,836 | 3,219 | 388 | 49,661 |
+| All | 90,042 | 2,779 | 7,007 | 802 | 100,630 |
+
+These are within about 0.1% of the counts usually quoted for de Chazal's split **(verify against a paper's table before citing)**. The small gap is the edge and first/last beats we drop.
+
+Notice that DS2 has about **twice as many S beats** as DS1. The model learns S from only 943 examples and is tested on 1,836 from different people. This is one reason inter-patient S scores are low in the literature.
+
+> **Say it in the viva:** "We start from the raw PhysioNet records, not a pre-cut dataset. We band-pass filter lead MLII at 0.5–40 Hz with a zero-phase filter so the R peak doesn't move, take a 0.7-second window around each annotated R peak, which covers the P wave, QRS and T wave, z-score it and add three RR-interval features. After excluding the four paced records we have about 100,600 beats in the four AAMI classes."
+
+## 6.2 RR features, with our own numbers
+
+The **RR interval** is the time between two R peaks. For each beat we compute three values (`preprocess.py:rr_features`):
+- **pre-RR:** time since the previous beat;
+- **post-RR:** time to the next beat;
+- **local RR:** mean of the last 10 pre-RRs (the "current heart rate").
+
+Each value is **divided by the record's mean RR**, so 1.0 means "normal for this patient". A fast-heart-rate patient and a slow one then become comparable, which matters for unseen patients.
+
+**Worked example (record 209, real values from our npz).** The record's mean RR is about 0.60 s.
+
+| Beat | pre-RR (s) | post-RR (s) | pre ÷ mean | post ÷ mean |
+|---|---|---|---|---|
+| An N beat | 0.658 | 0.656 | 1.096 | 1.091 |
+| An S beat | 0.478 | 0.731 | **0.795** | **1.216** |
+
+The S beat comes about 20% early, and then there is a longer pause.
+
+**Across the whole dataset** (normalised pre-RR / post-RR; mean, with the median in brackets, from `data/preprocessing_demo.pdf` page 7):
+
+| Class | pre-RR | post-RR | Reading |
+|---|---|---|---|
+| N | 1.03 (1.01) | 0.99 (1.00) | On time |
+| S | **0.70 (0.71)** | 0.99 (**0.74**) | Early. The median post-RR is also short because S beats often come in **runs** (several early beats in a row), so the *next* beat is early too |
+| V | **0.75 (0.71)** | **1.21 (1.26)** | Early, then a *compensatory pause* |
+| F | 0.98 (0.98) | 0.90 (0.96) | Roughly on time (a fused beat) |
+
+This table is the strongest argument for the proposed model: **S beats differ from N mainly in timing**, which a 0.7 s window centred on one beat cannot fully see. The V2 notebooks already showed S → N as the biggest error (22% of S beats, report §V2).
+
+> **Say it in the viva:** "A supraventricular beat often looks almost normal; what gives it away is that it arrives early. In our data the average S beat comes at 0.70 of the patient's normal RR, while normal beats are at 1.03. So we feed the previous, next and local RR intervals, normalised by each patient's own mean, into the network next to the waveform."
+
+## 6.3 How the inter-patient validation set is chosen, and the class weights
+
+**The problem.** We may not look at DS2 until the very end. But training needs a validation set to choose the best epoch. If we took random DS1 *beats* for validation, the same patients would be in train and validation, so validation would be optimistic and pick the wrong epoch.
+
+**Our solution** (`splits.py:choose_val_records`): hold out **4 whole DS1 records**. Among all C(22, 4) = 7,315 possible groups of 4 records, we pick the one whose share of each class is closest to 20%, requiring every class to be present. This is fully deterministic (no random seed). The result is **records 112, 205, 207, 223**:
+
+| | N | S | V | F |
+|---|---|---|---|---|
+| Train (18 records) | 37,135 | 759 | 3,034 | 389 |
+| Validation (4 records) | 8,689 | 184 | 754 | 25 |
+
+F gets only 25 validation beats (6%). Almost all DS1 F beats (about 370 of 414) are in record 208, and putting 208 in validation would leave training with almost no F. This is an honest limitation: F-score on validation is noisy.
+
+**Class weights (sqrt-balanced), from these training counts.** Balanced weight = total / (classes × class count). For F: 41,317 / (4 × 389) = 26.55. Square-root weight = √26.55 = **5.15**.
+
+| | N | S | V | F |
+|---|---|---|---|---|
+| Balanced | 0.278 | 13.61 | 3.40 | 26.55 |
+| **sqrt (used)** | **0.527** | **3.69** | **1.85** | **5.15** |
+
+So one F mistake costs about 10× an N mistake instead of 95×. V2 showed that the full 95–113× weighting made the model shout "F" too often (F precision 26%).
+
+> **Say it in the viva:** "For the inter-patient split we never touch DS2 until the final test. We choose the best epoch on four whole DS1 records held out as validation, picked by an exhaustive search so each class is represented, which makes validation patient-independent too. Class imbalance is handled with square-root class weights from the training records only."
+
+**Likely examiner questions**
+1. *Why not use the full balanced weights?* In V2, balanced weights gave F precision of only 26% (report Table 6). The square-root weights kept recall reasonable and raised precision (V2 E3).
+2. *Isn't 4 validation records too few?* It is a trade-off: more validation records means fewer training patients. We log which records were used, and the choice is deterministic, so the result is reproducible.
+3. *Records 201 and 202 are the same person. Is there leakage?* Yes, a small known leak in the standard split (201 in DS1, 202 in DS2) **(verify)**. We keep the standard split so our numbers stay comparable with the literature, and we state this in the report.

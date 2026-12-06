@@ -1,0 +1,5 @@
+# Proposed CNN-LSTM + RR features, intra-patient random split.
+arch: cnn_lstm
+use_rr: true
+split: random
+notes: "proposed CNN-LSTM+RR, intra-patient"

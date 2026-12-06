@@ -1,0 +1,5 @@
+# Optional ablation: plain CNN WITH RR features.
+arch: cnn
+use_rr: true
+split: ds
+notes: "ablation: CNN + RR, inter-patient"

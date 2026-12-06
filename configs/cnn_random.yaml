@@ -1,0 +1,5 @@
+# Baseline 1D CNN, intra-patient random 80/20 split. Unset keys use ecgxai.experiment.DEFAULTS.
+arch: cnn
+use_rr: false
+split: random
+notes: "baseline CNN, intra-patient"
