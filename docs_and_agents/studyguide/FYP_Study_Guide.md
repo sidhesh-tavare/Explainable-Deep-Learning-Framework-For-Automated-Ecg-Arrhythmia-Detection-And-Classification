@@ -15,6 +15,7 @@
 | Stage 5: Next steps | **Drafted.** The week plan assumes Week 1 = 2026-10-05 and about 14 weeks to the final evaluation |
 | Stage 6: Building the pipeline | **6.1–6.3 added** (2026-11-11): Objective 1 preprocessing on raw MIT-BIH, real class counts, RR features with our own numbers, DS1 validation records, sqrt class weights. 6.4 (Objective 2 results) to be added once the runs finish. Code in `src/ecgxai/`, see `CLAUDE.md` |
 | Folder reorganisation | **Done** (2026-12-06). Paths in this guide are the old top-level ones: `papers/` is now `docs_and_agents/literature/papers/`, and `src/`, `scripts/`, `results/`, `data/`, `tests/`, `notebooks/` are now under `code/`. See CLAUDE.md §4. Earlier stages are unchanged (append-only). |
+| Stage 7: Reproducing Ahmed 2023 | **7.1–7.6 added** (2026-12-06): why this paper, the model with parameter count, our data vs Table 1, deviations, the inter-patient + RR extensions. §7.5 results pending the Kaggle run. **7.7–7.8 added** (2026-12-06): results: reproduction 0.929 vs paper 0.93; inter 0.407; inter+RR 0.641 (seed 42) |
 
 **Decisions I took while you were away (all reversible)**
 1. **ECGformer included.** I added it as **row 37** of `papers/literature_review.csv`, using only facts from its PDF. The original CSV is backed up at `papers/literature_review.csv.bak`.
@@ -2399,3 +2400,172 @@ So one F mistake costs about 10× an N mistake instead of 95×. V2 showed that t
 1. *Why not use the full balanced weights?* In V2, balanced weights gave F precision of only 26% (report Table 6). The square-root weights kept recall reasonable and raised precision (V2 E3).
 2. *Isn't 4 validation records too few?* It is a trade-off: more validation records means fewer training patients. We log which records were used, and the choice is deterministic, so the result is reproducible.
 3. *Records 201 and 202 are the same person. Is there leakage?* Yes, a small known leak in the standard split (201 in DS1, 202 in DS2) **(verify)**. We keep the standard split so our numbers stay comparable with the literature, and we state this in the report.
+
+---
+
+# STAGE 7: Reproducing a published paper (supervisor requirement)
+
+> Added 2026-12-06. The supervisor asked us to implement one published paper, match its results, and then build on it. This stage explains which paper, why, what it does, how close our rebuild is, and how we extend it. Code: `code/recreated_paper/` (its `README.md` has every number with its PDF page).
+
+## 7.1 The paper we reproduce, and why this one
+
+**Paper:** Ahmed, A. A. et al., "Classifying Cardiac Arrhythmia from ECG Signal Using 1D CNN Deep Learning Model", *Mathematics* 2023, 11, 562. CSV row [17]. PDF: `docs_and_agents/literature/papers/04_architectures/2023_Ahmed_ClassifyingArrhythmia1dCnn.pdf`.
+
+**What it does (one sentence).** It cuts every heartbeat out of the MIT-BIH lead II signal as a 180-sample window, classifies each beat as N, S, V or F with a plain 1D CNN, and reports test macro F1 = 0.93 [17, Table 3, p.10].
+
+**Why we chose it over the other 36 papers.** We scored every paper on whether we *can actually match its numbers*:
+
+| What a reproduction needs | Ahmed 2023 |
+|---|---|
+| Public data | MIT-BIH, the same database we already use |
+| Same task as ours | the same 4 AAMI classes N/S/V/F [17, Table 1, p.5] |
+| Model fully described | yes, as Keras pseudocode [17, Algorithm 1, p.7] |
+| Training settings given | Adam lr 0.001, decay 1e-6, batch 512, 500 epochs, class weights [17, p.7–8] |
+| Split described | stratified 75% train+val / 25% test, then 80/20 train/val [17, p.6] |
+| Checkpoints to verify along the way | class counts (Table 1) **before** training, then the results (Table 3) |
+| Same framework as our project | Keras / TensorFlow |
+
+Many other papers report 98–99.9% on unseen patients without enough detail to check, or use private data (e.g. Hannun 2019), or a different task (PTB-XL 12-lead). The runner-up was ECGformer [37]: fully specified, but a preprint, on the pre-segmented Kaggle data, and a transformer.
+
+> **Say it in the viva:** "We chose Ahmed et al. 2023 because it is the most completely specified paper in our survey: public MIT-BIH data, the same four AAMI classes as our project, the full Keras model in pseudocode and every training setting. That lets us check our rebuild twice: first the class counts in their Table 1, then the scores in their Table 3."
+
+## 7.2 The model: a plain 1D CNN, layer by layer
+
+```
+beat (180 samples)
+→ 3 × [ Conv1D(128 filters, kernel 10, ReLU) → Conv1D(128, 10, ReLU) → MaxPool(2) → Dropout(0.2) → BatchNorm ]
+→ Flatten → Dense(512, ReLU) → Dropout(0.2) → Dense(4, softmax)  →  P(N), P(S), P(V), P(F)
+```
+No LSTM, no RR features, no residual connections, no attention. That makes it a clean **baseline**: everything we add later is measured against it.
+
+**Worked example: why the parameter count is 1,218,564.** A Conv1D layer has (kernel × input channels + 1 bias) × filters weights.
+
+| Piece | Calculation | Parameters |
+|---|---|---|
+| Block 1, conv 1 | (10 × 1 + 1) × 128 | 1,408 |
+| Block 1, conv 2 | (10 × 128 + 1) × 128 | 163,968 |
+| Blocks 2 and 3, 2 convs each | 4 × 163,968 | 655,872 |
+| 3 BatchNorms | 3 × (4 × 128) | 1,536 |
+| Dense 512 | (768 + 1) × 512 | 393,728 |
+| Output | (512 + 1) × 4 | 2,052 |
+| **Total** | | **1,218,564** |
+
+Where does 768 come from? Each "valid" conv of kernel 10 shortens the signal by 9 samples, and each pool halves it: 180 → 171 → 162 → 81 → 72 → 63 → 31 → 22 → 13 → **6** samples × 128 channels = 768. The paper does not print a parameter count, so this cannot be cross-checked; it follows directly from Algorithm 1.
+
+**Where in the code:** `code/recreated_paper/model.py:build_model`.
+
+## 7.3 The data: our rebuild vs the paper's Table 1
+
+Recipe [17, p.5–6]: lead II; each record scaled to the same mean and standard deviation; R peaks found with **XQRS** (the WFDB library's automatic detector); a 180-sample window centred on each peak; label from the cardiologists' annotation; the 24 "unknown" beats dropped.
+
+| Class | Paper [17, Table 1, p.5] | Ours | Difference |
+|---|---|---|---|
+| N | 89,694 | 90,005 | +311 (+0.35%) |
+| S | 2,814 | 2,658 | −156 (−5.5%) |
+| V | 6,487 | 6,489 | +2 |
+| F | 779 | 779 | exact |
+| Unknown (dropped) | 24 | 24 | exact |
+
+**A detective detail worth telling the examiner.** The whole database contains only **2,781** S annotations, yet the paper reports **2,814** S beats. More S beats than exist can only happen if beats were counted from the *detector's* peaks rather than the annotations. So the paper must have used XQRS peaks and attached the nearby annotation to each. We tried 5 ways of doing that matching; the one used here gets V and F almost exactly. The remaining S gap (−156) is documented, not hidden.
+
+**Split sizes (seed 42):** train+val 74,948 / test 24,983 (paper: 74,830 / 24,944).
+
+**Class weights ("balanced": total ÷ (4 × class count)) on train+val:** F gets 74,948 / (4 × 584) = **32.08**, N gets 0.278. So one F mistake costs about 115× an N mistake. (Our own pipeline uses square-root weights; the reproduction keeps the paper's choice.)
+
+> **Say it in the viva:** "Our rebuilt dataset matches the paper's Table 1 to within 0.2% overall: V is off by 2 beats and F is exact. The paper reports more S beats than there are S annotations in MIT-BIH, which tells us they counted beats from the XQRS detector, so we did the same. The remaining 156-beat S gap is listed in our deviations table."
+
+## 7.4 Deviations (where the paper is silent, we had to choose)
+
+Full table: `code/recreated_paper/README.md` §3. The important ones:
+1. **Matching detector peaks to labels:** not described; we keep a beat only when exactly one annotation falls inside its window.
+2. **Scaling:** "same mean and standard deviation" → z-score of each whole record.
+3. **Records 102/104** have no lead II → their first channel is used, because the paper says all 48 records.
+4. **Seed:** not given → 42 (and 43, 44 for mean ± sd).
+5. **Optimizer decay:** old Keras `decay=1e-6` no longer exists in Keras 3 → the identical formula via `InverseTimeDecay`.
+6. **Which weights are evaluated:** no early stopping is mentioned → the weights after epoch 500.
+
+> **Say it in the viva:** "No paper describes everything. Where Ahmed et al. were silent we made the simplest standard choice and wrote it down. A reproduction is honest when every deviation is listed, not when the numbers are identical to the last digit."
+
+## 7.5 Our result
+
+Training on Kaggle (GPU T4, 500 epochs) is running at the time of writing. **Results go here from `code/recreated_paper/results/<run_id>/metrics.json` once they arrive. Do not fill in from memory.**
+
+| Test metric | Paper [17, Table 3, p.10] | Ours |
+|---|---|---|
+| Accuracy | 0.99 | — |
+| Macro F1 | 0.93 | — |
+| F1 N / S / V / F | 1.00 / 0.92 / 0.98 / 0.85 | — |
+
+## 7.6 Building on it: the same model on unseen patients, then + RR
+
+**The weakness of the paper's evaluation.** A random split of *beats* puts the same patient's beats in both training and test. A patient's normal beat has a personal shape, and the model can learn "this is patient 119's beat" instead of "this is a normal beat". On test it then recognises people it has already seen. A real device always meets **new** patients.
+
+**Extension A, inter-patient** (`train.py --split inter`): the exact paper model and recipe, but train on the 22 DS1 patients and test on the 22 DS2 patients (de Chazal 2004). Only the split changes. Our own CNNs scored ≈ 88–93% macro F1 intra-patient but 37–53% inter-patient (Stage 6, `code/results/RESULTS.md`), so a large drop is expected, but we report whatever we measure.
+
+**Extension B, + RR** (`train.py --split inter --rr`): A plus 5 RR-interval features. Intuition: an S beat often *looks* normal; what gives it away is that it arrives early. A CNN looking at one 0.5 s beat cannot see "early". In this dataset the median S beat comes at **0.72×** the patient's mean RR, a normal beat at **1.01×**. Dividing by each patient's own mean RR removes their personal heart rate, so the feature means the same thing for every patient.
+
+| | Paper (intra) | A: inter | B: inter + RR |
+|---|---|---|---|
+| Changes vs the paper | — | test patients are new | + RR features |
+| Test macro F1 (3 seeds) | Kaggle run 1 | Kaggle run 2 | Kaggle run 2 |
+
+> **Say it in the viva:** "We first reproduced the paper under its own random-beat split. Then we changed only one thing, the split, to test on patients the model has never seen, which is how it would be used in a hospital. Then we changed one more thing, adding RR-interval timing, because a supraventricular beat is defined by arriving early, and a single-beat CNN cannot see timing."
+
+**Likely examiner questions**
+1. *Why not just use the paper's code?* The paper gives no code link. We rebuilt it from their Algorithm 1, which is a stronger test of whether the paper is described well enough to reproduce.
+2. *Your S count differs by 5.5%. Doesn't that invalidate the comparison?* It is 156 beats out of about 100,000, and V and F match almost exactly. We tried 5 matching rules and documented the closest; the gap is in the deviations table.
+3. *Why 500 epochs with no early stopping?* That is the paper's recipe, and we reproduce it as written. In our own pipeline we choose the epoch on validation macro F1 instead.
+4. *Why is accuracy 0.99 but macro F1 only 0.93?* About 90% of beats are N, so a model can be 90% accurate by always saying N. Macro F1 averages the four classes equally, so S and F count as much as N.
+5. *Is a plain CNN not too simple for an FYP?* It is the baseline. Our contribution is measuring how it fails on new patients, fixing part of that with RR features, and explaining its decisions (Grad-CAM/SHAP), none of which the paper does.
+
+## 7.7 Results arrived (2026-12-06, Kaggle T4, seed 42; fills the empty tables in 7.5 and 7.6)
+
+Source: `code/recreated_paper/results-ahmed/20261206-061930_seed42_ep500_kaggle/metrics.json` and `code/recreated_paper/results-ext/2026120*-0{55749,64144}_*/metrics.json`.
+
+**1. The reproduction worked (intra-patient, the paper's own split).**
+
+| Test metric | Paper [17, Table 3, p.10] | Ours (seed 42) |
+|---|---|---|
+| Accuracy | 0.99 | 0.990 |
+| Macro F1 | 0.93 | 0.929 |
+| F1 N / S / V / F | 1.00 / 0.92 / 0.98 / 0.85 | 0.995 / 0.895 / 0.977 / 0.850 |
+
+Every value is within 0.03 of the paper; accuracy and macro F1 agree at 2 decimal places. S is the weakest match (0.895 vs 0.92), and our dataset also has 156 fewer S beats than their Table 1 (7.3), which is a consistent story.
+
+**2. On unseen patients the same model collapses, and RR timing fixes a large part of it.**
+
+| (seed 42) | Paper split (**intra**) | A: **inter** | B: **inter** + RR |
+|---|---|---|---|
+| Macro F1 | 0.929 | **0.407** | **0.641** |
+| F1 S | 0.895 | 0.166 | 0.636 |
+| F1 V | 0.977 | 0.574 | 0.824 |
+| F1 F | 0.850 | 0.009 | 0.140 |
+| Accuracy | 0.990 | 0.792 | 0.929 |
+
+Worked reading of A: 49,013 test beats from 22 new patients. 8,107 of 43,825 normal beats (18.5%) are called something else, and only 565 of 1,808 S beats are found (recall 0.31). The model learnt *these patients' beat shapes*, not *what an S beat is*.
+With RR (B), S recall rises to 1,380 / 1,808 = 0.76 and false alarms on normal beats fall to 2,413 (5.5%). Timing is the information the single-beat CNN was missing.
+F stays near zero because almost all F beats belong to one training patient (208) and one test patient (213): the model cannot learn F from one person.
+
+> **Say it in the viva:** "We reproduced Ahmed et al.: 0.99 accuracy and 0.93 macro F1, the same as their paper. Then we tested the identical model on patients it had never seen and macro F1 fell to 0.41. That shows the paper's 0.93 measures recognising known patients, not diagnosing new ones. Adding five RR-interval timing features, normalised by each patient's own heart rate, raised it to 0.64, mainly by finding S beats, which are defined by coming early."
+
+**Caveats to say before the examiner does:** seed 42 only so far (seeds 43, 44 give mean ± sd); the 0.64 is not like-for-like with our earlier pipeline's 52.67% (different window, filter, weights and epoch rule); records 201/202 are one patient across DS1/DS2.
+
+## 7.8 Proposed-model results P1, P2 (2026-12-06, seed 42, inter-patient; P3 did not finish)
+
+Source: `code/recreated_paper/results-proposed/*/metrics.json`.
+
+| | B: + RR | P1: + template | P2: + neighbours |
+|---|---|---|---|
+| Macro F1 | **0.641** | 0.556 | 0.633 |
+| F1 S / recall S | **0.636 / 0.76** | 0.322 / 0.28 | 0.433 / 0.32 |
+| F1 V | 0.824 | **0.896** | 0.895 |
+| F1 F | 0.140 | 0.038 | **0.230** |
+| N beats wrongly flagged (of 43,825) | 2,413 | 1,233 | **794** |
+
+**Reading it.** The template channel ("this beat minus this patient's usual beat") did what it was designed for: V beats are found better, and false alarms on normal beats fall to a third. But S beats get lost. An S beat's *shape* is almost normal, so its difference from the template is almost zero, and the network now trusts shape more than timing. Macro F1 averages the four classes equally, so losing S costs more than V and F gain.
+
+> **Say it in the viva:** "Our shape-normalisation idea was a partial success: it cut false alarms by two-thirds and was best for ventricular and fusion beats, but it made supraventricular beats harder, because those are defined by timing, not shape. So the RR model is still our best on macro F1. We report this as a negative result and our next step is to keep the shape channels but strengthen the timing branch."
+
+**Examiner question:** *Why report a model that got worse?* Because choosing only the experiments that worked would hide what we learnt. The trade-off tells us exactly which information each class needs: S needs timing, V and F need shape.
+
+**Correction to 7.8 (same day): the real cause is record 232.** The per-record check of the test predictions (analysis only, not used to choose anything) shows that record 232 holds 1,375 of the 1,808 DS2 S beats and only 394 N beats. So its median "template" *is* an S beat, and its S beats look "normal for this patient". S recall in record 232: B 0.84, P1 0.26, P2 0.30. Without record 232, macro F1 is B 0.548, P1 0.533, **P2 0.624**: the shape channels help on most patients. We may NOT drop 232 from the test set (that would be choosing test data after seeing results). The fix is to the template: build it only from regular-rhythm beats (pre-RR / mean ≈ 1), which needs no labels.

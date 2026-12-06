@@ -1,0 +1,64 @@
+# Reproduction of Ahmed et al. 2023, Mathematics 11:562. Every value cites the PDF page it comes from.
+# "choice" = the paper is silent or ambiguous; see the DEVIATIONS table in README.md.
+
+data:
+  records: all48              # p.4-5: "The 48 ECG records"
+  lead: MLII                  # p.5: lead II; choice: records 102/104 have no MLII -> channel 0 (V5)
+  scaling: zscore_per_record  # p.5: "same mean and standard deviation"; choice: z-score of the whole record
+  r_peaks: xqrs               # p.5: "XQRS from the WFDB library"
+  window: 180                 # p.5: 180 samples "centered around the R-peak" -> [r-90, r+90)
+  label_rule: single_annotation_in_window   # choice: label = the one annotation inside the window; 0 or >=2 -> drop
+  drop_edge_beats: true       # choice: windows that run past the record edge are dropped
+  classes: [N, S, V, F]       # Table 1, p.5 (AAMI); Q (24 unknown) dropped, p.6
+  aami_map:
+    N: [N, L, R, e, j]        # normal, L/R bundle-branch block, atrial escape, nodal escape
+    S: [A, a, J, S]           # atrial premature, aberrant atrial premature, nodal premature, SV premature
+    V: [V, E]                 # PVC, ventricular escape
+    F: [F]                    # fusion of ventricular and normal
+
+split:
+  test_size: 0.25             # p.6: 75% (74,830) train+val / 25% (24,944) test
+  stratify: true              # p.6: "stratify parameter"
+  validation_split: 0.20      # p.6, Algorithm 1 p.7: Keras validation_split -> LAST 20% of train+val, no shuffle
+  seed: 42                    # choice: the paper gives no seed
+
+model:                        # Algorithm 1 p.7, Table 2 p.8
+  blocks: 3
+  filters: 128
+  kernel: 10
+  pool: 2
+  dropout: 0.2
+  dense: 512
+
+train:                        # Algorithm 1 p.7, Table 2 p.8
+  loss: sparse_categorical_crossentropy
+  optimizer: adam
+  lr: 0.001
+  decay: 1.0e-6               # Keras-2 legacy decay -> InverseTimeDecay(decay_steps=1) per batch
+  batch_size: 512
+  epochs: 500
+  class_weight: balanced      # p.6: "estimating class-weight technique"; choice: sklearn 'balanced' on train+val labels
+  keep: last_epoch            # choice: paper names no checkpoint/early stopping -> final weights after 500 epochs
+
+smoke:
+  n_beats: 4000
+  epochs: 2
+
+# Table 3, PDF p.10-11 (rounded to 2 dp by the authors).
+paper_targets:
+  test:
+    accuracy: 0.99
+    loss: 0.06
+    precision: {F: 0.85, N: 1.00, S: 0.90, V: 0.98, macro: 0.93}
+    recall:    {F: 0.85, N: 1.00, S: 0.93, V: 0.97, macro: 0.94}
+    f1:        {F: 0.85, N: 1.00, S: 0.92, V: 0.98, macro: 0.93}
+    auc:       {F: 0.99, N: 1.00, S: 1.00, V: 1.00, macro: 1.00}
+  train:
+    accuracy: 1.00
+    loss: 0.02
+    precision: {F: 0.95, N: 1.00, S: 0.97, V: 1.00, macro: 0.98}
+    recall:    {F: 0.97, N: 1.00, S: 0.98, V: 1.00, macro: 0.99}
+    f1:        {F: 0.96, N: 1.00, S: 0.98, V: 1.00, macro: 0.98}
+    auc:       {F: 1.00, N: 1.00, S: 1.00, V: 1.00, macro: 1.00}
+  class_counts: {N: 89694, S: 2814, V: 6487, F: 779, total: 99774, unknown_dropped: 24}   # Table 1 p.5, p.6
+  split_sizes: {train_val: 74830, test: 24944, train: 59864, val: 14966}                  # p.6

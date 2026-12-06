@@ -23,3 +23,8 @@ results.zip
 
 # Office lock files
 ~$*
+
+# Ahmed 2023 reproduction (code/recreated_paper): data and bundles are re-creatable, smoke runs are throwaway
+code/recreated_paper/data/
+code/recreated_paper/dist/
+code/recreated_paper/results/*_smoke/

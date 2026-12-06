@@ -21,6 +21,8 @@ Detailed plan: `docs_and_agents/planning/PLAN.md`. Data and code contracts: `doc
 
 **2026-12-06:** the folder was reorganised into `docs_and_agents/` (text) and `code/` (everything that runs), on branch `reorg-folders`. Old top-level paths in older notes map as follows: `docs/` → `docs_and_agents/planning/`, `next to do/` → `docs_and_agents/planning/next_to_do/`, `papers/` → `docs_and_agents/literature/papers/`, `submitted or under review/` → `docs_and_agents/reports/submitted/`, `src|scripts|configs|tests|results|data|notebooks|kaggle/` → `code/...`.
 
+**Paper reproduction (2026-12-06, `code/recreated_paper/`, seed 42 only per user rule):** Ahmed 2023 reproduced, intra-patient macro F1 0.929 (paper 0.93). Same model inter-patient (DS1→DS2) 0.407; + RR 0.641. Proposed ladder (inter, seed 42): P1 template 0.556, P2 + context 0.633, **P3 + augment 0.690 = FROZEN proposed model**; P4 (P3 + record-wise val + best epoch) 0.604, worse: noisy 4-patient validation (README §8).
+
 **Done before this repo setup (Oct 2026):**
 - Literature survey: 36–37 papers in `docs_and_agents/literature/papers/` (index in `docs_and_agents/literature/papers/literature_review.csv`).
 - V1 and V2 notebooks (`code/notebooks/V1`, `code/notebooks/V2`) on the **pre-segmented Kaggle MIT-BIH dataset** (Kachuee et al.): 187 samples at 125 Hz, 5 classes, **intra-patient**.
@@ -75,6 +77,8 @@ FYP/                         ← open Claude Code HERE (CLAUDE.md + .claude/ aut
 │
 ├─ docs_and_agents/          ← EVERYTHING YOU READ / WRITE AS TEXT
 │   ├─ agents/README.md      ← what each skill does, when to use it, which files it touches
+│   ├─ progress/PROGRESS_LOG.md  ← APPEND-ONLY timestamped log: one line per action (see §12)
+│   ├─ action_plan/ACTION_PLAN.md ← dated next steps (phases A–G), tick + re-date, never delete
 │   ├─ planning/             ← PLAN.md (living plan), PIPELINE.md (data/code contracts), experiment_log.md
 │   │   └─ next_to_do/       ← Scope v4 (01_scope … 05_report_wording), 03_checklist.md, archive_*/
 │   ├─ studyguide/FYP_Study_Guide.md  ← teaching notes, APPEND-ONLY, progress log at the top
@@ -213,6 +217,9 @@ Full index with inputs/outputs: `docs_and_agents/agents/README.md`. The skill fi
 
 ## 12. Working with this user
 
+- **After every meaningful action** (run started or finished, file or feature created, decision taken, result obtained), append one line to `docs_and_agents/progress/PROGRESS_LOG.md`: `YYYY-MM-DD HH:MM | area | what → result/file` (time from `date`). Never edit old lines.
+- Keep `docs_and_agents/action_plan/ACTION_PLAN.md` current: tick finished steps and re-date slipped ones. When the user asks "what next", answer from it.
+- **Paper reproduction** (supervisor requirement): Ahmed et al. 2023 in `code/recreated_paper/` (README has targets + deviations). Results there are intra-patient (random beat split).
 - Explain before doing anything large. Plan first, and document plans in `docs_and_agents/planning/`.
 - Ask for missing facts (dates, supervisor requirements) rather than guess.
 - Commit only when asked, on a branch, never on `main` directly.

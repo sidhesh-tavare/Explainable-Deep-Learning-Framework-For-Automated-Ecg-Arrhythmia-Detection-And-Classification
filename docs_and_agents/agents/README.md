@@ -26,6 +26,8 @@ You can trigger a skill by typing `/<name>` or by asking for the task in plain w
   - `PIPELINE.md` (data/code contracts)
   - `experiment_log.md`
   - `next_to_do/` (Scope v4 and checklist)
+- `../progress/PROGRESS_LOG.md`: timestamped log of every action (append-only).
+- `../action_plan/ACTION_PLAN.md`: dated next steps.
 - `../studyguide/FYP_Study_Guide.md`: teaching notes (append-only).
 - `../literature/papers/`: sorted papers, `index.csv`, `literature_review.csv` (the citation source).
 - `../reports/`:

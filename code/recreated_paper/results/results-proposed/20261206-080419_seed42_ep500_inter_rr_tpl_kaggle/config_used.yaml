@@ -1,0 +1,121 @@
+data:
+  records: all48
+  lead: MLII
+  scaling: zscore_per_record
+  r_peaks: xqrs
+  window: 180
+  label_rule: single_annotation_in_window
+  drop_edge_beats: true
+  classes:
+  - N
+  - S
+  - V
+  - F
+  aami_map:
+    N:
+    - N
+    - L
+    - R
+    - e
+    - j
+    S:
+    - A
+    - a
+    - J
+    - S
+    V:
+    - V
+    - E
+    F:
+    - F
+split:
+  test_size: 0.25
+  stratify: true
+  validation_split: 0.2
+  seed: 42
+model:
+  blocks: 3
+  filters: 128
+  kernel: 10
+  pool: 2
+  dropout: 0.2
+  dense: 512
+train:
+  loss: sparse_categorical_crossentropy
+  optimizer: adam
+  lr: 0.001
+  decay: 1.0e-06
+  batch_size: 512
+  epochs: 500
+  class_weight: balanced
+  keep: last_epoch
+smoke:
+  n_beats: 4000
+  epochs: 2
+paper_targets:
+  test:
+    accuracy: 0.99
+    loss: 0.06
+    precision:
+      F: 0.85
+      N: 1.0
+      S: 0.9
+      V: 0.98
+      macro: 0.93
+    recall:
+      F: 0.85
+      N: 1.0
+      S: 0.93
+      V: 0.97
+      macro: 0.94
+    f1:
+      F: 0.85
+      N: 1.0
+      S: 0.92
+      V: 0.98
+      macro: 0.93
+    auc:
+      F: 0.99
+      N: 1.0
+      S: 1.0
+      V: 1.0
+      macro: 1.0
+  train:
+    accuracy: 1.0
+    loss: 0.02
+    precision:
+      F: 0.95
+      N: 1.0
+      S: 0.97
+      V: 1.0
+      macro: 0.98
+    recall:
+      F: 0.97
+      N: 1.0
+      S: 0.98
+      V: 1.0
+      macro: 0.99
+    f1:
+      F: 0.96
+      N: 1.0
+      S: 0.98
+      V: 1.0
+      macro: 0.98
+    auc:
+      F: 1.0
+      N: 1.0
+      S: 1.0
+      V: 1.0
+      macro: 1.0
+  class_counts:
+    N: 89694
+    S: 2814
+    V: 6487
+    F: 779
+    total: 99774
+    unknown_dropped: 24
+  split_sizes:
+    train_val: 74830
+    test: 24944
+    train: 59864
+    val: 14966
