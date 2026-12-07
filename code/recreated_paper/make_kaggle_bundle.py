@@ -13,7 +13,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FILES = ["config.yaml", "build_dataset.py", "add_rr_features.py", "model.py", "train.py", "kaggle_train.ipynb",
-         "kaggle_train_ext.ipynb", "kaggle_train_proposed.ipynb", "kaggle_train_p4.ipynb", "test_recreated.py", "README.md"]
+         "kaggle_train_ext.ipynb", "kaggle_train_proposed.ipynb", "kaggle_train_p4.ipynb", "kaggle_train_p5.ipynb", "mc_dropout.py", "test_recreated.py", "README.md"]
 
 
 def main():
@@ -37,7 +37,7 @@ def main():
     for f in ("ahmed2023_beats.npz", "ahmed2023_rr.npz", "class_counts.csv", "variant_counts.csv"):
         if (HERE / "data" / f).exists():
             shutil.copy(HERE / "data" / f, out / "data" / f)
-    meta = {"title": "Ahmed 2023 1D-CNN reproduction" + (" extensions" if "ext" in args.name else " proposed" if "proposed" in args.name else " P4" if "p4" in args.name else ""), "id": f"{args.user}/{args.slug}",
+    meta = {"title": "Ahmed 2023 1D-CNN reproduction" + (" extensions" if "ext" in args.name else " proposed" if "proposed" in args.name else " P4" if "p4" in args.name else " P5" if "p5" in args.name else ""), "id": f"{args.user}/{args.slug}",
             "licenses": [{"name": "CC0-1.0"}]}
     (out / "dataset-metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     zip_path = shutil.make_archive(str(HERE / "dist" / args.name), "zip", root_dir=out)

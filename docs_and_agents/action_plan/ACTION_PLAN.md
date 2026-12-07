@@ -32,6 +32,8 @@ Assumption: about 6 months left, so the final submission is around early June 20
 | 7 Dec | Claude | [x] Read P1–P2 (P1 0.556, P2 0.633 < B 0.641; P3 unfinished), README §8 filled |
 | 6 Dec | Claude | [x] P3 read: 0.690 = best. P4 built (P3 + record-wise validation + best epoch on val) |
 | 6 Dec | You | [x] (done: P4 = 0.604 < P3 0.690 → P3 FROZEN as proposed model) Upload `code/recreated_paper/dist/ahmed2023_p4_kaggle.zip` as NEW private dataset `ahmed2023-p4`, run `kaggle_train_p4.ipynb` (~50 min), then FREEZE the proposed model (P3 or P4) |
+| 6 Dec | Claude | [x] Built U1 MC-dropout rejection (mc_dropout.py, run locally on P3) + P5 adversarial patient head (train.py --adv 0.1); pre-declared in LITERATURE_VS_OUR_WORK.md §10 |
+| 7 Dec | You | [x] (done 6 Dec: P5 = 0.615 < P3 → P3 stays frozen) Upload `code/recreated_paper/dist/ahmed2023_p5_kaggle.zip` as NEW private dataset `ahmed2023-p5`, run `kaggle_train_p5.ipynb` (~60 min), unzip to `code/recreated_paper/results/results-p5/` |
 | 7–9 Dec | Claude + You | [—] ~~Next proposed try: RR-gated template~~ DROPPED 6 Dec: record 232 regular-rhythm beats are 99% S, so it cannot fix 232 (P4 = record-wise validation instead) |
 
 ## Phase B: stress-test the reproduced model on unseen patients (11–31 Dec 2026)

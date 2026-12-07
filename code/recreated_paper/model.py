@@ -44,16 +44,78 @@ class BeatAugment(layers.Layer):
         return {**super().get_config(), "scale": self.scale, "shift": self.shift, "seed": self.seed}
 
 
+@keras.saving.register_keras_serializable(package="recreated")
+class MCDropout(layers.Dropout):
+    """Monte-Carlo dropout (Gal & Ghahramani 2016; used for rejection in Zhang 2024, CSV [33]): dropout stays ON at
+    test time, so every forward pass drops a different 20% of units. Running T passes gives T slightly different
+    answers; their spread = how unsure the model is. Only dropout is switched on; augmentation, noise and batch norm
+    stay in inference mode."""
+
+    def call(self, x, training=None):
+        return super().call(x, training=True)
+
+
+@keras.saving.register_keras_serializable(package="recreated")
+class GradientReversal(layers.Layer):
+    """Domain-adversarial trick (Ganin & Lempitsky 2015; patient-invariant features as in Jeong 2024, CSV [13]).
+    Forward pass: identity. Backward pass: gradient multiplied by -lam. The patient head after this layer learns to
+    guess the patient; the reversed gradient pushes the shared CNN features to make that guess HARD, i.e. to drop
+    patient identity while the beat-class head keeps them useful for N/S/V/F."""
+
+    def __init__(self, lam: float = 0.1, **kw):
+        super().__init__(**kw)
+        self.lam = lam
+
+    def call(self, x):
+        import tensorflow as tf
+        lam = self.lam
+
+        @tf.custom_gradient
+        def _rev(t):
+            return tf.identity(t), lambda dy: -lam * dy
+        return _rev(x)
+
+    def get_config(self):
+        return {**super().get_config(), "lam": self.lam}
+
+
+def make_joint_loss(n_classes: int = 4):
+    """Loss for the adversarial model. y_true columns: [class, patient, class_weight]; y_pred = [class probs |
+    patient probs]. loss = class_weight * CE(class) + CE(patient). The patient term trains the patient head; the
+    gradient reversal layer turns it into 'forget the patient' for the shared CNN."""
+    import keras.ops as K
+
+    @keras.saving.register_keras_serializable(package="recreated", name="joint_loss")
+    def joint_loss(y_true, y_pred):
+        c = K.cast(y_true[:, 0], "int32")
+        p = K.cast(y_true[:, 1], "int32")
+        w = y_true[:, 2]
+        ce_c = keras.losses.sparse_categorical_crossentropy(c, y_pred[:, :n_classes])
+        ce_p = keras.losses.sparse_categorical_crossentropy(p, y_pred[:, n_classes:])
+        return w * ce_c + ce_p
+
+    @keras.saving.register_keras_serializable(package="recreated", name="accuracy")
+    def accuracy(y_true, y_pred):
+        c = K.cast(y_true[:, 0], "int32")
+        return K.mean(K.cast(K.equal(K.cast(K.argmax(y_pred[:, :n_classes], axis=-1), "int32"), c), "float32"))
+    return joint_loss, accuracy
+
+
 def build_model(n_samples: int = 180, n_classes: int = 4, filters: int = 128, kernel: int = 10,
                 blocks: int = 3, pool: int = 2, dropout: float = 0.2, dense: int = 512,
                 n_rr: int = 0, rr_units: int = 16, n_channels: int = 1, augment: bool = False,
-                noise_sd: float = 0.05) -> keras.Model:
+                noise_sd: float = 0.05, mc_dropout: bool = False, n_patients: int = 0,
+                adv_lambda: float = 0.1) -> keras.Model:
     """n_rr=0, n_channels=1, augment=False -> the paper's model exactly.
     OUR extensions (not in the paper):
       n_rr>0       : second input of n_rr RR features -> Dense(rr_units, relu), concatenated with the flattened CNN
                      features before Dense(512). Same RR branch as the main pipeline's CNN + RR model.
       n_channels>1 : extra input channels per beat (template difference, neighbour beats; see train.build_inputs).
-      augment      : BeatAugment + GaussianNoise(noise_sd), training only."""
+      augment      : BeatAugment + GaussianNoise(noise_sd), training only.
+      mc_dropout   : dropout layers stay active at test time (MC dropout, for uncertainty); same weights.
+      n_patients>0 : adversarial patient head (GradientReversal(adv_lambda) -> Dense64 -> Dense(n_patients)) on the
+                     Dense(512) features; the output becomes [class probs | patient probs] (use make_joint_loss)."""
+    Drop = MCDropout if mc_dropout else layers.Dropout
     inp = keras.Input(shape=(n_samples, n_channels), name="beat")
     x = inp
     if augment:
@@ -67,7 +129,7 @@ def build_model(n_samples: int = 180, n_classes: int = 4, filters: int = 128, ke
         if last:
             x = layers.Activation("relu", name="gradcam_target")(x)
         x = layers.MaxPooling1D(pool, name=f"b{b+1}_pool")(x)
-        x = layers.Dropout(dropout, name=f"b{b+1}_drop")(x)
+        x = Drop(dropout, name=f"b{b+1}_drop")(x)
         x = layers.BatchNormalization(name=f"b{b+1}_bn")(x)
     x = layers.Flatten(name="flatten")(x)
     inputs = inp
@@ -76,11 +138,16 @@ def build_model(n_samples: int = 180, n_classes: int = 4, filters: int = 128, ke
         r = layers.Dense(rr_units, activation="relu", name="rr_dense")(rr_in)
         x = layers.Concatenate(name="beat_plus_rr")([x, r])
         inputs = [inp, rr_in]
-    x = layers.Dense(dense, activation="relu", name="fc")(x)
-    x = layers.Dropout(dropout, name="fc_drop")(x)
+    feat = layers.Dense(dense, activation="relu", name="fc")(x)
+    x = Drop(dropout, name="fc_drop")(feat)
     out = layers.Dense(n_classes, activation="softmax", name="out")(x)
+    if n_patients:
+        a = GradientReversal(adv_lambda, name="grad_reverse")(feat)
+        a = layers.Dense(64, activation="relu", name="patient_dense")(a)
+        a = layers.Dense(n_patients, activation="softmax", name="patient_out")(a)
+        out = layers.Concatenate(name="class_and_patient")([out, a])
     name = "ahmed2023_1dcnn" + ("_rr" if n_rr else "") + (f"_ch{n_channels}" if n_channels > 1 else "") \
-        + ("_aug" if augment else "")
+        + ("_aug" if augment else "") + ("_adv" if n_patients else "") + ("_mc" if mc_dropout else "")
     return keras.Model(inputs, out, name=name)
 
 
@@ -91,9 +158,14 @@ def legacy_adam(lr: float = 1e-3, decay: float = 1e-6) -> keras.optimizers.Optim
     return keras.optimizers.Adam(learning_rate=sched)
 
 
-def compile_model(model: keras.Model, lr: float = 1e-3, decay: float = 1e-6) -> keras.Model:
-    model.compile(loss="sparse_categorical_crossentropy", optimizer=legacy_adam(lr, decay),
-                  metrics=["accuracy"])
+def compile_model(model: keras.Model, lr: float = 1e-3, decay: float = 1e-6, n_classes: int = 0) -> keras.Model:
+    """n_classes > 0 -> adversarial model: joint loss on y = [class, patient, class_weight]."""
+    if n_classes:
+        loss, acc = make_joint_loss(n_classes)
+        model.compile(loss=loss, optimizer=legacy_adam(lr, decay), metrics=[acc])
+    else:
+        model.compile(loss="sparse_categorical_crossentropy", optimizer=legacy_adam(lr, decay),
+                      metrics=["accuracy"])
     return model
 
 

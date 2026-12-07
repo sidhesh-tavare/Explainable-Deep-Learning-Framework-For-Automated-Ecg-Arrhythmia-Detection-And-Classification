@@ -241,3 +241,11 @@ one-epoch spike (epoch 100: 0.571), i.e. the selection is noise-driven; (2) trai
 Note: result folders now live under `results/` (`results/results-ahmed`, `results/results-ext`, `results/results-proposed`, `results/results-p4/results`).
 
 **Template fix dropped:** the "rhythm-normal template" idea for record 232 was checked before any training and dropped. In record 232 the regular-rhythm beats are themselves 99% S, so any per-patient template is an S beat there.
+
+### P5 and MC dropout (built 2026-12-06, pre-declared, reported whatever the result)
+- **P5 = P3 + `--adv 0.1`.** Adversarial patient head: `model.GradientReversal` → Dense64 → Dense(22 DS1 patients); joint loss `class_weight·CE(class) + CE(patient)`. Idea from Jeong 2024 (CSV [13]). Bundle: `dist/ahmed2023_p5_kaggle.zip` + `kaggle_train_p5.ipynb` (about 60 min on a T4). Everything else is identical to P3.
+- **MC dropout (U1)** on P3: `python mc_dropout.py` (no retraining). Dropout stays on at test time; T = 30 passes; beats are ranked by predictive entropy; F1 is reported on accepted beats at fixed coverage levels 100/95/90/80/70/60/50%. Output: `results/results-proposed/<P3>/mc_dropout/`. Reported **separately** from the 0.690 headline.
+- Tests: 13 pass (gradient reversal flips the gradient; MC model shares P3's weights and varies between passes; adversarial output layout).
+- **MC-dropout result (P3, DS2):** deterministic 0.690 (reproduces the headline); MC mean 0.697; macro F1 on answered beats 0.723 / 0.731 / 0.720 at 95 / 90 / 80% coverage. Referring 5% / 10% of beats catches 46% / 66% of all errors. The referred beats are mostly S and F (at 90% coverage only 38% of S beats are still answered). Details in `docs_and_agents/planning/LITERATURE_VS_OUR_WORK.md` §10.
+- **P5 result (2026-12-06, `results/resultsp5(adv)/results/20261206-125854_*`):** macro F1 **0.615**, worse than P3 (0.690); F1 N/S/V/F 0.971 / 0.403 / 0.871 / 0.216. The adversary hid patient identity (training loss ≈ ln 22), but in DS1 the S/V/F beats are concentrated in a few patients, so hiding the patient also hid class information. Negative result; **P3 stays frozen.** The folder `20261206-125430_*` is an aborted start (26 epochs, no metrics); ignore it.
+

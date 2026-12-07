@@ -21,7 +21,7 @@ Detailed plan: `docs_and_agents/planning/PLAN.md`. Data and code contracts: `doc
 
 **2026-12-06:** the folder was reorganised into `docs_and_agents/` (text) and `code/` (everything that runs), on branch `reorg-folders`. Old top-level paths in older notes map as follows: `docs/` → `docs_and_agents/planning/`, `next to do/` → `docs_and_agents/planning/next_to_do/`, `papers/` → `docs_and_agents/literature/papers/`, `submitted or under review/` → `docs_and_agents/reports/submitted/`, `src|scripts|configs|tests|results|data|notebooks|kaggle/` → `code/...`.
 
-**Paper reproduction (2026-12-06, `code/recreated_paper/`, seed 42 only per user rule):** Ahmed 2023 reproduced, intra-patient macro F1 0.929 (paper 0.93). Same model inter-patient (DS1→DS2) 0.407; + RR 0.641. Proposed ladder (inter, seed 42): P1 template 0.556, P2 + context 0.633, **P3 + augment 0.690 = FROZEN proposed model**; P4 (P3 + record-wise val + best epoch) 0.604, worse: noisy 4-patient validation (README §8).
+**Paper reproduction (2026-12-06, `code/recreated_paper/`, seed 42 only per user rule):** Ahmed 2023 reproduced, intra-patient macro F1 0.929 (paper 0.93). Same model inter-patient (DS1→DS2) 0.407; + RR 0.641. Proposed ladder (inter, seed 42): P1 template 0.556, P2 + context 0.633, **P3 + augment 0.690 = FROZEN proposed model**; P4 (P3 + record-wise val + best epoch) 0.604, worse: noisy 4-patient validation; P5 (P3 + adversarial patient head) 0.615, worse; MC dropout on P3: refer 10% of beats → 66% of errors caught, answered macro F1 0.731 (README §8, LITERATURE_VS_OUR_WORK.md §10).
 
 **Done before this repo setup (Oct 2026):**
 - Literature survey: 36–37 papers in `docs_and_agents/literature/papers/` (index in `docs_and_agents/literature/papers/literature_review.csv`).

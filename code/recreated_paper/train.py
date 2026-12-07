@@ -34,6 +34,10 @@ PROPOSED model (built on --split inter --rr, one flag added per step; all label-
                   Validation patients are then new patients, like the test set (CLAUDE.md rule 2).
   --select best : keep the weights of the epoch with the best VALIDATION macro F1 (not epoch 500). The test set
                   is never used for this choice.
+  --adv LAMBDA  : (inter only) P5: adversarial patient head through a gradient-reversal layer (model.GradientReversal,
+                  idea from Jeong 2024, CSV [13]). The head guesses which of the 22 DS1 patients a beat is from; the
+                  shared CNN is pushed (strength LAMBDA) to make that impossible -> patient-invariant features.
+                  Class weights move into the joint loss (same balanced values). LAMBDA is fixed in advance (0.1).
 """
 from __future__ import annotations
 
@@ -220,7 +224,11 @@ def main():
                     help="beats = last 20%% of shuffled train+val beats (paper); records = 4 whole DS1 records (inter only)")
     ap.add_argument("--select", choices=["last", "best"], default="last",
                     help="last = weights after the final epoch (paper); best = epoch with best validation macro F1")
+    ap.add_argument("--adv", type=float, default=0.0,
+                    help="P5: adversarial patient head with gradient-reversal strength LAMBDA (0 = off)")
     args = ap.parse_args()
+    if args.adv and args.split != "inter":
+        ap.error("--adv needs --split inter (patients = DS1 records)")
 
     import keras
     import tensorflow as tf
@@ -255,20 +263,36 @@ def main():
     run_id += ("_inter" if args.split == "inter" else "") + ("_rr" if args.rr else "")
     run_id += ("_tpl" if args.template else "") + ("_ctx" if args.context else "") + ("_aug" if args.augment else "")
     run_id += ("_valrec" if args.val == "records" else "") + ("_best" if args.select == "best" else "")
+    run_id += (f"_adv{args.adv:g}" if args.adv else "")
     run_id += ("_" + args.tag if args.tag else "") + ("_smoke" if args.smoke else "")
     out = args.results_dir / run_id
     out.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out / "split_indices.npz", train=tr, val=va, test=te)
 
+    n_cls = len(CLASSES)
+    pat_recs = sorted(int(r) for r in np.unique(record[trval]))      # adversarial head: one output per DS1 patient
+    pat_id = np.zeros(len(y), dtype=np.float32)
+    for i, r in enumerate(pat_recs):
+        pat_id[record == r] = i                       # DS2 beats keep 0; the patient head is never used for them
     mc = CFG["model"]
-    model = compile_model(build_model(X.shape[1], len(CLASSES), mc["filters"], mc["kernel"], mc["blocks"],
+    model = compile_model(build_model(X.shape[1], n_cls, mc["filters"], mc["kernel"], mc["blocks"],
                                       mc["pool"], mc["dropout"], mc["dense"],
                                       n_rr=0 if RR is None else RR.shape[1], n_channels=Xin.shape[-1],
-                                      augment=args.augment),
-                          CFG["train"]["lr"], CFG["train"]["decay"])
+                                      augment=args.augment, n_patients=len(pat_recs) if args.adv else 0,
+                                      adv_lambda=args.adv),
+                          CFG["train"]["lr"], CFG["train"]["decay"], n_classes=n_cls if args.adv else 0)
 
     def inp(idx):                                    # one input (paper) or [beat, rr] (extension)
         return Xin[idx] if RR is None else [Xin[idx], RR[idx]]
+
+    def target(idx):                                 # adversarial model: y = [class, patient, class weight]
+        if not args.adv:
+            return y[idx]
+        w = np.array([cw[int(c)] for c in y[idx]], dtype=np.float32)
+        return np.stack([y[idx].astype(np.float32), pat_id[idx], w], axis=1)
+
+    def predict(idx):                                # class probabilities only
+        return model.predict(inp(idx), batch_size=CFG["train"]["batch_size"], verbose=0)[:, :n_cls]
 
     class BestValF1(keras.callbacks.Callback):
         """Validation macro F1 every epoch (logged to history.csv); remembers the best epoch's weights."""
@@ -278,7 +302,7 @@ def main():
 
         def on_epoch_end(self, epoch, logs=None):
             from sklearn.metrics import f1_score
-            p = self.model.predict(inp(va), batch_size=CFG["train"]["batch_size"], verbose=0).argmax(1)
+            p = predict(va).argmax(1)
             f = float(f1_score(y[va], p, average="macro", labels=list(range(len(CLASSES))), zero_division=0))
             logs["val_macro_f1"] = f
             if f > self.best:
@@ -287,8 +311,9 @@ def main():
     sel = BestValF1()
     cbs = ([sel] if args.select == "best" else []) + [keras.callbacks.CSVLogger(str(out / "history.csv"))]
     t0 = time.time()
-    model.fit(inp(tr), y[tr], validation_data=(inp(va), y[va]), batch_size=CFG["train"]["batch_size"],
-              epochs=epochs, class_weight=cw, shuffle=True, verbose=args.verbose, callbacks=cbs)
+    model.fit(inp(tr), target(tr), validation_data=(inp(va), target(va)), batch_size=CFG["train"]["batch_size"],
+              epochs=epochs, class_weight=None if args.adv else cw, shuffle=True, verbose=args.verbose,
+              callbacks=cbs)
     train_sec = time.time() - t0
     if args.select == "best":                        # chosen on VALIDATION macro F1 only
         model.set_weights(sel.weights)
@@ -298,8 +323,11 @@ def main():
     bs = CFG["train"]["batch_size"]
     res = {}
     for name, idx in (("test", te), ("train", trval), ("train_fit_only", tr), ("val", va)):
-        loss = float(model.evaluate(inp(idx), y[idx], batch_size=bs, verbose=0)[0])
-        prob = model.predict(inp(idx), batch_size=bs, verbose=0)
+        prob = predict(idx)
+        if args.adv:                                  # unweighted class cross-entropy, same as evaluate() otherwise
+            loss = float(-np.mean(np.log(np.clip(prob[np.arange(len(idx)), y[idx]], 1e-7, 1.0))))
+        else:
+            loss = float(model.evaluate(inp(idx), y[idx], batch_size=bs, verbose=0)[0])
         res[name] = metrics(y[idx], prob, loss)
         if name == "test":
             np.savez_compressed(out / "test_predictions.npz", y_true=y[idx], prob=prob, index=idx)
@@ -317,7 +345,8 @@ def main():
                        "select": args.select, "best_epoch": sel.best_epoch if args.select == "best" else epochs,
                        "best_val_macro_f1": sel.best if args.select == "best" else None},
         "proposed": {"template": bool(args.template), "context": bool(args.context), "augment": bool(args.augment),
-                     "input_channels": int(Xin.shape[-1])},
+                     "input_channels": int(Xin.shape[-1]), "adversarial_lambda": args.adv,
+                     "adversarial_patients": pat_recs if args.adv else []},
         "protocol": "intra-patient (paper: random beat split)" if args.split == "random"
                     else "inter-patient (train DS1 -> test DS2, unseen patients; our extension)",
         "test_records": sorted(int(r) for r in np.unique(record[te])),

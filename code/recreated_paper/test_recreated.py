@@ -110,3 +110,33 @@ def test_record_wise_validation_is_whole_ds1_patients():
     assert not set(np.unique(d["record"][tr])) & set(np.unique(d["record"][va]))   # no patient in train and val
     assert set(np.unique(d["record"][te])) == set(DS2) and len(tr) + len(va) == len(trval)
     assert set(np.unique(d["y"][va])) == {0, 1, 2, 3}
+
+
+def test_gradient_reversal_flips_gradient():
+    import tensorflow as tf
+    from model import GradientReversal
+    layer = GradientReversal(0.3)
+    x = tf.constant([[1.0, -2.0]])
+    with tf.GradientTape() as tape:
+        tape.watch(x)
+        out = layer(x)
+        loss = tf.reduce_sum(out * tf.constant([[2.0, 5.0]]))
+    np.testing.assert_allclose(out.numpy(), x.numpy())                       # forward: identity
+    np.testing.assert_allclose(tape.gradient(loss, x).numpy(), [[-0.6, -1.5]])  # backward: -lam * dy
+
+
+def test_mc_dropout_model_shares_weights_and_varies():
+    from model import build_model
+    kw = dict(n_rr=5, n_channels=4, augment=True)
+    det, mc = build_model(**kw), build_model(mc_dropout=True, **kw)
+    mc.set_weights(det.get_weights())                                         # same weight layout as P3
+    x = [np.random.RandomState(0).randn(8, 180, 4).astype("float32"), np.ones((8, 5), "float32")]
+    a, b = mc.predict(x, verbose=0), mc.predict(x, verbose=0)
+    assert not np.allclose(a, b)                                              # dropout active at test time
+    np.testing.assert_allclose(det.predict(x, verbose=0), det.predict(x, verbose=0))  # normal model deterministic
+
+
+def test_adversarial_model_output_layout():
+    from model import build_model
+    m = build_model(n_rr=5, n_channels=4, n_patients=22)
+    assert m.output_shape == (None, 4 + 22)

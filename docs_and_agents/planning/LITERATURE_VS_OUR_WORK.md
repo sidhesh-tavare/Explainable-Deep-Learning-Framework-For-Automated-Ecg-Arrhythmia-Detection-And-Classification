@@ -96,3 +96,113 @@ Does a heartbeat classifier still work on **patients it has never seen**?
 > amplitude augmentation raise it to 0.69."
 
 (Renumber the citations to the report's reference list before using this.)
+
+---
+
+## 8. Whole-folder comparison: all 37 papers vs our work (added 2026-12-06)
+Grouping is based on the CSV columns `train_test_split`, `dataset_used` and `xai_technique`; verify against the PDFs before citing.
+
+| Group | Papers [n] | Typical claim | How they evaluate | Versus us |
+|---|---|---|---|---|
+| Reviews | 8, 9, 10, 11, 12 | — | — | Support our protocol choice ([10], [11]: inter-patient drop; [9], [10]: interpretability overlooked) |
+| MIT-BIH beat classifiers, random / unstated split | 1, 2, 4, 5, 17, 18, 20, 21, 23, 24, 26, 32, 34, 36, 37 | 97–99.7% accuracy, macro F1 0.86–0.94 | Same patients in train and test (or not stated) | Our own reproduction of [17] shows this setting gives 0.93 but only **0.41** on new patients. Their numbers are not comparable with our 0.69. |
+| Inter-patient, MIT-BIH beats | 7, 14, 15, 16, 25 | 91.7–99.9% accuracy | Mostly non-standard patient splits; [7] internally inconsistent | Only [15] is credible and comparable: macro F1 0.547 vs our **0.690** (with a split caveat) |
+| Inter-patient, other tasks | 13 (AFib binary), 22 (private, N/S/V), 28 (PTB-XL), 33 (rhythm, uncertainty) | — | Patient-separated | Ideas we can reuse: patient-invariance [13], uncertainty rejection [33] |
+| Other datasets / tasks | 3, 19, 27, 29, 30 (12-lead diagnosis), 31, 35 (denoising) | — | — | Not comparable with beat classification |
+| Use XAI | 1, 2, 3, 4, 5, 7, 19, 21, 28, 29 | SHAP / Grad-CAM / CAM / counterfactuals | Almost all on random splits; [28] on PTB-XL | **Gap:** XAI on a standard DS1/DS2 MIT-BIH beat model is essentially missing; this is our Objective 3 |
+
+### What we improved
+1. **Over the paper we reproduced [17]:** on new patients, macro F1 0.407 → **0.690** (+0.283); S F1 0.17 → 0.55, V 0.57 → 0.92, F 0.01 → 0.31.
+2. **Evaluation honesty:** 15 of the MIT-BIH beat papers in our folder use random or unstated splits. We use the standard DS1/DS2 protocol and show how much that matters (0.93 → 0.41 for the same model).
+3. **Among comparable inter-patient results:** higher than [15] (0.547 macro F1), with a simpler 1.23 M-parameter CNN (no LSTM, no GAN).
+4. **Transparency:** every step is reported, including the negative ones (P1, P4), with a root cause (record 232; F concentrated in records 208/213). Most papers report only the final model.
+
+### Where we did NOT improve
+- Raw scores are below the random-split papers (97–99%). This is expected and not a like-for-like comparison.
+- Below the review average F1 of 79.48% [10] (mixed tasks and metrics, so only indicative).
+- S (0.55) and especially F (0.31) are still weak, as reported throughout the literature [11], [15].
+- No XAI, noise or uncertainty results yet (Objectives 3–4, stretch goals).
+
+---
+
+## 9. Ibrahim 2026 [15] vs our model (added 2026-12-06)
+*"A hybrid deep learning algorithm for ECG-based heart disease classification"*, Scientific Reports 16:29911 (2026).
+It is the only paper in our folder that tests the **same model** on both mixed patients and new patients, so it is the
+closest comparison to our work.
+
+![Ibrahim [15] vs ours](figures/fig_ibrahim15_vs_ours.png)
+
+| | Ibrahim [15] | Ours |
+|---|---|---|
+| Model | 1D-CNN (64 filters k=7, 128 filters k=5) + BiLSTM 64 | Ahmed 2023 1D-CNN (3×2 Conv128 k=10, Dense 512), 1.23 M params, no LSTM |
+| Class-imbalance tricks | Conditional GAN for minority beats, focal loss, class weights ×2.5 for S/F | Balanced class weights only |
+| Timing (RR) features | Not used (per CSV notes) | 5 RR features (B onwards) |
+| Patient-specific handling | Per-record z-score | Per-record z-score + **template channel** (beat − patient median) + neighbour beats + amplitude augmentation |
+| Classes | 5 (N, S, V, F, Q; paced beats as Q) | 4 AAMI (N, S, V, F); paced records removed |
+| New-patient split | 34 training / 14 test records, non-standard (two different record lists, p.13 vs p.15) | Standard de Chazal DS1 (22) → DS2 (22) |
+| **Mixed patients: macro F1** | 0.92 ± 0.08 | 0.929 (our reproduction of [17]) |
+| Mixed patients: S / F recall | 0.74 / 0.73 | 0.88 / 0.89 |
+| **New patients: macro F1** | **0.547** | **0.690** (P3) |
+| New patients: S recall | 0.209 | **0.504** |
+| New patients: F recall | 0.021 | **0.316** |
+| New patients: V recall | 0.809 | **0.951** |
+| Drop from mixed to new patients | −0.37 macro F1 | −0.52 for the plain paper model (0.929 → 0.407), recovered to −0.24 by P3 |
+| Authors' conclusion | "beat-wise evaluation substantially overestimates clinical performance"; on new patients the model is "mainly a Normal-beat detector" | Same drop found; our additions halve it |
+
+### Why we do better
+1. **RR timing.** S beats are defined by coming early. [15] sees only beat shape. In our ladder, adding RR alone raised S F1 from 0.17 to 0.64 (A → B).
+2. **Patient-relative input.** The template channel and augmentation attack patient-to-patient shape differences directly. [15]'s GAN only creates more beats from the *same* training patients, and its authors admit it "does not address patient-specific morphological variation".
+3. **No LSTM.** More capacity memorises the training patients. Our earlier v1 run: CNN-LSTM+RR 44.8% < CNN+RR 52.7% on new patients.
+
+### Fair wording for the report
+"Under a stricter, standard DS1→DS2 protocol, our model's macro F1 on unseen patients (0.69) is higher than the
+patient-wise result reported by [15] (0.547), although the class sets and record splits differ." Do **not** write "we beat [15]".
+
+## 10. Next improvements taken from the literature (pre-declared 2026-12-06)
+Only two additions, both decided **before** seeing any result and both reported whatever the outcome. P3 stays the
+headline model unless one of them is clearly better.
+
+| # | Method | Source | Why this one | Status |
+|---|---|---|---|---|
+| U1 | **MC-dropout uncertainty + rejection** on P3: dropout ON at test time, 30 passes, refer the most uncertain beats | [33] Zhang 2024 (macro F1 0.66 → 0.87 on accepted beats) | No retraining; fulfils the mid-sem report's MC-dropout stretch goal; reported **separately** at fixed coverage levels 100/95/90/80/70/60/50% | **Done**, results below |
+| P5 | **Adversarial patient head** (gradient reversal, λ = 0.1 fixed): a head guesses the DS1 patient, and the CNN is trained to make that impossible | [13] Jeong 2024 (F1 75.0 → 85.7 on new patients) | Directly targets our failure mode: patient-specific shape | **Done**: 0.615, worse than P3 (see below) |
+
+Rejected, with reasons: LSTM/BiLSTM (our v1 and [15]), GAN/SMOTE synthetic beats (they copy the same patients; [15] small gains),
+transformers / multi-scale CNNs ([18], [36], [37]: evidence only on mixed patients), focal loss (weak evidence in [15]).
+
+### U1 result: MC dropout on P3 (inter-patient DS2, 49,013 beats, T = 30, seed 42)
+![MC dropout coverage](figures/fig_mc_dropout_coverage.png)
+
+- Sanity check: the normal (deterministic) P3 prediction gives macro F1 **0.690**, the same as the headline.
+- The average of 30 dropout passes, without rejecting anything, gives **0.697** (F1 N/S/V/F 0.977 / 0.566 / 0.923 / 0.321): a small gain.
+- **The uncertainty is informative:** wrong predictions have a mean entropy of 0.423, against 0.046 for correct ones (about 9×). The most uncertain classes are S (0.390) and F (0.232).
+
+| Coverage (beats answered) | Beats referred | Macro F1 on answered | F1 N / S / V / F | Share of S / F beats still answered | Share of all 2,193 errors that were referred |
+|---|---|---|---|---|---|
+| 100% | 0 | 0.697 | 0.977 / 0.566 / 0.923 / 0.321 | 100% / 100% | 0% |
+| 95% | 2,451 | 0.723 | 0.987 / 0.625 / 0.957 / 0.321 | 61% / 77% | **46%** |
+| 90% | 4,901 | **0.731** | 0.992 / 0.661 / 0.970 / 0.303 | 38% / 63% | **66%** |
+| 80% | 9,803 | 0.720 | 0.996 / 0.716 / 0.981 / 0.185 | 17% / 34% | 84% |
+| 50% | 24,507 | 0.698 | 0.999 / 0.800 / 0.992 / 0.000 | 3% / 8% | — |
+
+**What it means:**
+1. **As a safety net it works well.** Referring the 5% most uncertain beats to a cardiologist catches 46% of all the model's mistakes. Referring 10% catches 66%. The error rate on kept beats falls from 4.5% to 1.7%.
+2. **As a macro-F1 booster it is modest:** at best +0.04 (0.731 at 90% coverage), much smaller than [33]'s +0.21. The reason is that the uncertain beats are mostly S and F, so rejection removes exactly the hard minority beats. At 90% coverage, only 38% of S beats are still answered by the model.
+3. **Report it as "the model knows when it is unsure"**, with the coverage table, separately from the 0.690 headline. The coverage levels were fixed in advance, and no threshold was tuned on the test set.
+
+### P5 result: adversarial patient head (inter-patient DS2, seed 42, `results/resultsp5(adv)/results/20261206-125854_*`)
+| | P3 (frozen) | P5 = P3 + adversary | Change |
+|---|---|---|---|
+| Macro F1 | **0.690** | 0.615 | −0.075 |
+| F1 N / S / V / F | 0.976 / 0.550 / 0.923 / 0.310 | 0.971 / 0.403 / 0.871 / 0.216 | all down |
+| S recall / precision | 0.504 / 0.605 | 0.327 / 0.526 | S recall −0.18 |
+| V recall / precision | 0.951 / 0.897 | 0.896 / 0.847 | 251 V beats called F |
+| F recall / precision | 0.316 / 0.31 | 0.279 / 0.176 | |
+| Normal beats wrongly flagged | 988 | 1,113 | |
+| Record 232 S recall | 0.53 | 0.27 | |
+| Macro F1 without record 232 | 0.632 | 0.610 | still worse |
+
+- **The adversary did its job on the training data.** The total training loss stays around 2.9–3.0, close to ln 22 = 3.09, which is the loss of a random guess among 22 patients. So the shared features no longer reveal the patient.
+- **But that removed useful information too.** In DS1, the S, V and F beats are concentrated in a few patients (F essentially in 208). A feature that recognises "S" or "F" therefore also partly recognises "which patient". The adversary penalises exactly those features. This is a known weakness of domain-adversarial training when the class labels are correlated with the domain. [13] avoided it by using a binary AFib task.
+- **Conclusion:** a negative result, reported honestly. **P3 stays the frozen proposed model.**
+
