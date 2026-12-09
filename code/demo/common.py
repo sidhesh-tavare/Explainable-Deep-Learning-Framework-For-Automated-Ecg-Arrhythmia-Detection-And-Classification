@@ -140,15 +140,15 @@ def load_beats():
 def _src(rec: int):
     """Local MIT-BIH copy if present (laptop); otherwise stream the record from PhysioNet (deployed app)."""
     if (RAW / f"{rec}.hea").exists():
-        return (str(RAW / str(rec)),)
-    return (str(rec), "mitdb")      # wfdb pn_dir
+        return {"record_name": str(RAW / str(rec))}
+    return {"record_name": str(rec), "pn_dir": "mitdb"}   # keyword: rdrecord's 2nd positional arg is sampfrom
 
 
 @st.cache_data(show_spinner=False)
 def record_info(rec: int) -> dict:
     """Specification from the PhysioNet header: leads, length, and the '# age sex ...' / medication comments."""
     import wfdb
-    h = wfdb.rdheader(*_src(rec))
+    h = wfdb.rdheader(**_src(rec))
     info = {"leads": ", ".join(h.sig_name), "fs": h.fs, "minutes": h.sig_len / h.fs / 60}
     com = [c.strip() for c in (h.comments or []) if c.strip()]
     if com:
@@ -163,7 +163,7 @@ def record_info(rec: int) -> dict:
 def read_signal(rec: int) -> np.ndarray:
     """Same lead and scaling as build_dataset.read_record (MLII, whole-record z-score, no filter)."""
     import wfdb
-    r = wfdb.rdrecord(*_src(rec))
+    r = wfdb.rdrecord(**_src(rec))
     ch = r.sig_name.index("MLII") if "MLII" in r.sig_name else 0
     x = r.p_signal[:, ch].astype(np.float64)
     return ((x - x.mean()) / x.std()).astype(np.float32)
