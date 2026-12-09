@@ -1,0 +1,11 @@
+# Streamlit settings for the demo (code/demo/app.py): always light, project blue accent.
+[theme]
+base = "light"
+primaryColor = "#2E75B6"
+backgroundColor = "#F5F8FC"
+secondaryBackgroundColor = "#EAF2FB"
+textColor = "#14253A"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"
